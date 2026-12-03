@@ -31,8 +31,10 @@ Switch b7;
 Switch b8;
 GateIn gate1;
 Parameter shiftPot;
+Parameter depthPot;
 Parameter mixPot;
 AnalogControl shiftCv;
+AnalogControl depthCv;
 AnalogControl mixCv;
 
 PitShift pitShiftL;
@@ -40,7 +42,7 @@ PitShift pitShiftR;
 
 bool snapToggle = false;
 
-// pot spans +/- 1 octave, CV is 1V/oct, sum is clamped to +/- 2 octaves
+// at full depth, pot spans +/- 1 octave, CV is 1V/oct, sum is clamped to +/- 2 octaves
 constexpr float POT_SEMITONES = 12.0f;
 constexpr float CV_SEMITONES = 60.0f;
 constexpr float MAX_SEMITONES = 24.0f;
@@ -62,8 +64,10 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   b8.Debounce();
 
   shiftPot.Process();
+  depthPot.Process();
   mixPot.Process();
   shiftCv.Process();
+  depthCv.Process();
   mixCv.Process();
 
   if (b7.RisingEdge()) {
@@ -76,7 +80,10 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   // cv_out_2, C1 led on front panel
   hw.WriteCvOut(CV_OUT_2, hard ? 5.0f : 0.0f);
 
-  float semitones = clampf(-MAX_SEMITONES, MAX_SEMITONES, shiftPot.Value() * POT_SEMITONES + shiftCv.Value() * CV_SEMITONES);
+  // depth scales the shift range, 0.0 is no shift
+  float depth = clampf(0.0f, 1.0f, depthPot.Value() + depthCv.Value());
+  // shift is a playback rate, 0.5 is down an octave, 1.0 is unchanged, 2.0 is up an octave
+  float semitones = clampf(-MAX_SEMITONES, MAX_SEMITONES, depth * (shiftPot.Value() * POT_SEMITONES + shiftCv.Value() * CV_SEMITONES));
 
   // if b7 has toggled snap on or gate1 is high, snap to nearest semitone
   if (snap) {
@@ -124,12 +131,16 @@ int main(void) {
   // knob 1, shift, -1.0 to 1.0 with no shift at center
   shiftPot.Init(hw.controls[0], -1.0f, 1.0f, Parameter::LINEAR);
 
-  // knob 2, wet/dry mix
-  mixPot.Init(hw.controls[1], 0.0f, 1.0f, Parameter::LINEAR);
+  // knob 2, depth
+  depthPot.Init(hw.controls[1], 0.0f, 1.0f, Parameter::LINEAR);
 
-  // CV inputs 5 and 6, shift and wet/dry mix
+  // knob 3, wet/dry mix
+  mixPot.Init(hw.controls[2], 0.0f, 1.0f, Parameter::LINEAR);
+
+  // CV inputs 5, 6, and 7, shift depth and wet/dry mix
   shiftCv = hw.controls[4];
-  mixCv = hw.controls[5];
+  depthCv = hw.controls[5];
+  mixCv = hw.controls[6];
 
   pitShiftL.Init();
   pitShiftR.Init();
