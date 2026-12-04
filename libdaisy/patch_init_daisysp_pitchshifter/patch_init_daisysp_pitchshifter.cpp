@@ -34,20 +34,16 @@ GateIn gate1;
 Parameter shiftPot;
 Parameter depthPot;
 Parameter mixPot;
-Parameter delaySizePot;
+Parameter flutterPot;
 AnalogControl shiftCv;
 AnalogControl depthCv;
 AnalogControl mixCv;
-AnalogControl delaySizeCv;
+AnalogControl flutterCv;
 
 PitchShifter DSY_SDRAM_BSS pitchShifterL;
 PitchShifter DSY_SDRAM_BSS pitchShifterR;
 
 bool snapToggle = false;
-
-float delaySizeSmoothed = 1.0f;
-float delaySizeCoeff;
-uint32_t delaySize = 16384;
 
 // at full depth, pot spans +/- 1 octave, CV is 1V/oct, sum is clamped to +/- 2 octaves
 constexpr float POT_SEMITONES = 12.0f;
@@ -56,10 +52,8 @@ constexpr float MAX_SEMITONES = 24.0f;
 constexpr float HALF_PI = 1.5707963f;
 constexpr float SAMPLE_RATE = 48000.0f;
 
-constexpr float MIN_DELAY_SIZE = 1024.0f;
-constexpr float DELAY_SIZE_RANGE = 16.0f;
-constexpr float DELAY_SIZE_SMOOTHING_MS = 100.0f;
-constexpr uint32_t DELAY_SIZE_DEADBAND_SAMPLES = 4;
+// 50 ms at 48 kHz
+constexpr uint32_t DELAY_SIZE = 2400;
 
 float clampf(float min, float max, float x);
 float hardClip(float x);
@@ -82,8 +76,8 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   shiftCv.Process();
   depthCv.Process();
   mixCv.Process();
-  delaySizePot.Process();
-  delaySizeCv.Process();
+  flutterPot.Process();
+  flutterCv.Process();
 
   if (b7.RisingEdge()) {
     snapToggle = !snapToggle;
@@ -108,15 +102,10 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   pitchShifterL.SetTransposition(semitones);
   pitchShifterR.SetTransposition(semitones);
 
-  // smooth delaySize control and ignore changes within the deadband
-  fonepole(delaySizeSmoothed, clampf(0.0f, 1.0f, delaySizePot.Value() + delaySizeCv.Value()), delaySizeCoeff);
-  uint32_t nextDelaySize = static_cast<uint32_t>(MIN_DELAY_SIZE * powf(DELAY_SIZE_RANGE, delaySizeSmoothed));
-  uint32_t delaySizeChange = nextDelaySize > delaySize ? nextDelaySize - delaySize : delaySize - nextDelaySize;
-  if (delaySizeChange > DELAY_SIZE_DEADBAND_SAMPLES) {
-    delaySize = nextDelaySize;
-    pitchShifterL.SetDelSize(delaySize);
-    pitchShifterR.SetDelSize(delaySize);
-  }
+  // random modulation of the delay, like tape flutter, 0.0 is off
+  float flutter = clampf(0.0f, 1.0f, flutterPot.Value() + flutterCv.Value());
+  pitchShifterL.SetFun(flutter);
+  pitchShifterR.SetFun(flutter);
 
   // equal power wet/dry mix
   float mix = clampf(0.0f, 1.0f, mixPot.Value() + mixCv.Value());
@@ -140,7 +129,7 @@ int main(void) {
   // initialize hardware, including SDRAM
   hw.Init();
 
-  // PitchShifter's window defaults to 16384 samples, ~341 ms at 48 kHz, see delay size
+  // PitchShifter's window is set to DELAY_SIZE samples, 50 ms at 48 kHz
   hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_48KHZ);
 
   // b7, momentary button B7, toggle snap to nearest semitone
@@ -161,17 +150,14 @@ int main(void) {
   // knob 3, wet/dry mix
   mixPot.Init(hw.controls[2], 0.0f, 1.0f, Parameter::LINEAR);
 
-  // knob 4, delay size
-  delaySizePot.Init(hw.controls[3], 0.0f, 1.0f, Parameter::LINEAR);
+  // knob 4, flutter
+  flutterPot.Init(hw.controls[3], 0.0f, 1.0f, Parameter::LINEAR);
 
-  // CV inputs 5, 6, 7, and 8, shift depth wet/dry mix and delay size
+  // CV inputs 5, 6, 7, and 8, shift depth wet/dry mix and flutter
   shiftCv = hw.controls[4];
   depthCv = hw.controls[5];
   mixCv = hw.controls[6];
-  delaySizeCv = hw.controls[7];
-
-  // one-pole lowpass coefficient, updated once per audio callback
-  delaySizeCoeff = 1.0f - expf(-1000.0f / (DELAY_SIZE_SMOOTHING_MS * hw.AudioCallbackRate()));
+  flutterCv = hw.controls[7];
 
   // SDRAM is not zeroed at startup, and Init leaves some PitchShifter members unset, so zero them first
   memset(static_cast<void*>(&pitchShifterL), 0, sizeof(pitchShifterL));
@@ -179,6 +165,10 @@ int main(void) {
 
   pitchShifterL.Init(SAMPLE_RATE);
   pitchShifterR.Init(SAMPLE_RATE);
+
+  // the default 16384 sample window, ~341 ms at 48 kHz, delays too much
+  pitchShifterL.SetDelSize(DELAY_SIZE);
+  pitchShifterR.SetDelSize(DELAY_SIZE);
 
   DaisyPatchSM::StartLog(false);
   cpuLoad.Init(hw.AudioSampleRate(), hw.AudioBlockSize());
