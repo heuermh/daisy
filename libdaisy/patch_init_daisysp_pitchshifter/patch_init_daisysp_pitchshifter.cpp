@@ -34,11 +34,9 @@ GateIn gate1;
 Parameter shiftPot;
 Parameter depthPot;
 Parameter mixPot;
-Parameter flutterPot;
 AnalogControl shiftCv;
 AnalogControl depthCv;
 AnalogControl mixCv;
-AnalogControl flutterCv;
 
 PitchShifter DSY_SDRAM_BSS pitchShifterL;
 PitchShifter DSY_SDRAM_BSS pitchShifterR;
@@ -76,8 +74,6 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   shiftCv.Process();
   depthCv.Process();
   mixCv.Process();
-  flutterPot.Process();
-  flutterCv.Process();
 
   if (b7.RisingEdge()) {
     snapToggle = !snapToggle;
@@ -101,11 +97,6 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
 
   pitchShifterL.SetTransposition(semitones);
   pitchShifterR.SetTransposition(semitones);
-
-  // random modulation of the delay, like tape flutter, 0.0 is off
-  float flutter = clampf(0.0f, 1.0f, flutterPot.Value() + flutterCv.Value());
-  pitchShifterL.SetFun(flutter);
-  pitchShifterR.SetFun(flutter);
 
   // equal power wet/dry mix
   float mix = clampf(0.0f, 1.0f, mixPot.Value() + mixCv.Value());
@@ -150,14 +141,10 @@ int main(void) {
   // knob 3, wet/dry mix
   mixPot.Init(hw.controls[2], 0.0f, 1.0f, Parameter::LINEAR);
 
-  // knob 4, flutter
-  flutterPot.Init(hw.controls[3], 0.0f, 1.0f, Parameter::LINEAR);
-
-  // CV inputs 5, 6, 7, and 8, shift depth wet/dry mix and flutter
+  // CV inputs 5, 6, and 7, shift depth and wet/dry mix
   shiftCv = hw.controls[4];
   depthCv = hw.controls[5];
   mixCv = hw.controls[6];
-  flutterCv = hw.controls[7];
 
   // SDRAM is not zeroed at startup, and Init leaves some PitchShifter members unset, so zero them first
   memset(static_cast<void*>(&pitchShifterL), 0, sizeof(pitchShifterL));
@@ -165,8 +152,6 @@ int main(void) {
 
   pitchShifterL.Init(SAMPLE_RATE);
   pitchShifterR.Init(SAMPLE_RATE);
-
-  // the default 16384 sample window, ~341 ms at 48 kHz, delays too much
   pitchShifterL.SetDelSize(DELAY_SIZE);
   pitchShifterR.SetDelSize(DELAY_SIZE);
 
