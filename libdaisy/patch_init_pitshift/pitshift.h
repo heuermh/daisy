@@ -47,10 +47,10 @@ public:
       delay1 -= 1000.0f;
     }
 
-    // write before reading, integer delays as in STK
+    // write before reading
     buffer[writeIndex] = in;
-    float tap0 = buffer[(writeIndex - static_cast<size_t>(delay)) & BUFFER_MASK];
-    float tap1 = buffer[(writeIndex - static_cast<size_t>(delay1)) & BUFFER_MASK];
+    float tap0 = Read(delay);
+    float tap1 = Read(delay1);
     writeIndex = (writeIndex + 1) & BUFFER_MASK;
 
     // crossfade, each tap is silent at the window edges
@@ -60,7 +60,16 @@ public:
   }
 
 private:
-  // nearest power of two, holds the 1012 sample maximum delay
+  // linear interpolation between the samples `samples` and `samples + 1` behind the last write, as in STK DelayL
+  inline float Read(float samples) const {
+    size_t i = static_cast<size_t>(samples);
+    float frac = samples - static_cast<float>(i);
+    float a = buffer[(writeIndex - i) & BUFFER_MASK];
+    float b = buffer[(writeIndex - i - 1) & BUFFER_MASK];
+    return a + (b - a) * frac;
+  }
+
+  // nearest power of two, holds the 1013 sample maximum interpolated read
   static constexpr size_t BUFFER_SIZE = 1024;
   static constexpr size_t BUFFER_MASK = BUFFER_SIZE - 1;
 
