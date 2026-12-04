@@ -32,19 +32,22 @@ MplsArtIndustrySeed hw;
 PitShift<> pitShiftL;
 PitShift<> pitShiftR;
 
-// chaotic LFO, Torpor from the Nonlinearcircuits Triple Sloth
-Analog::TorporSlothCircuit sloth;
+// chaotic LFO, Apathy from the Nonlinearcircuits Triple Sloth, ~3.6x slower than Torpor
+Analog::ApathySlothCircuit sloth;
 
-// at full depth, pot spans +/- 1 octave, LFO is 1V/oct, sum is clamped to +/- 2 octaves
-constexpr float POT_SEMITONES = 12.0f;
-constexpr float LFO_SEMITONES = 60.0f;
-constexpr float MAX_SEMITONES = 24.0f;
+// at full depth, pot spans +/- 1 semitone, LFO spans +/- 2 semitones
+constexpr float POT_SEMITONES = 1.0f;
+constexpr float LFO_SEMITONES = 2.0f;
 constexpr float HALF_PI = 1.5707963f;
 
-// sloth X output volts, -5 to +5 V scaled to -1.0 to 1.0
-constexpr float LFO_VOLTS = 5.0f;
+// sloth X output swings about -2.4 to +2.4 V, -2.5 to +2.5 V scaled to -1.0 to 1.0
+constexpr float LFO_VOLTS = 2.5f;
+
+// pot detent around no shift, +/- 0.1 of the -1.0 to 1.0 pot range is 10% of the knob travel
+constexpr float DETENT = 0.1f;
 
 float clampf(float min, float max, float x);
+float detent(float x);
 
 CpuLoadMeter cpuLoad;
 
@@ -68,9 +71,10 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
 
   // depth scales the shift range, 0.0 is no shift
   float depth = hw.pot2.Value();
-  // shift is a playback rate, 0.5 is down an octave, 1.0 is unchanged, 2.0 is up an octave
-  float semitones = clampf(-MAX_SEMITONES, MAX_SEMITONES, depth * (hw.pot1.Value() * POT_SEMITONES + (lfoOn ? lfo * LFO_SEMITONES : 0.0f)));
+  // shift in semitones, pot and LFO together are at most +/- 3 semitones
+  float semitones = depth * (detent(hw.pot1.Value()) * POT_SEMITONES + (lfoOn ? lfo * LFO_SEMITONES : 0.0f));
 
+  // shift is a playback rate, 1.0 is unchanged
   float shift = powf(2.0f, semitones / 12.0f);
   pitShiftL.SetShift(shift);
   pitShiftR.SetShift(shift);
@@ -100,7 +104,7 @@ int main(void) {
   // PitShift's window defaults to 2400 samples, 50 ms at 48 kHz
   hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_48KHZ);
 
-  // pot1, shift, -1.0 to 1.0 with no shift at center
+  // pot1, shift, -1.0 to 1.0 with no shift at center, see detent
   hw.pot1.SetRange(-1.0f, 1.0f, Parameter::LINEAR);
 
   // pot2, depth
@@ -127,6 +131,14 @@ int main(void) {
                  FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
                  FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
   }
+}
+
+// map the center of the pot range (+/- DETENT) to 0.0f and rescale the rest to still reach -1.0f and 1.0f
+float detent(float x) {
+  if (fabsf(x) < DETENT) {
+    return 0.0f;
+  }
+  return (x - copysignf(DETENT, x)) / (1.0f - DETENT);
 }
 
 float clampf(float min, float max, float x) {
