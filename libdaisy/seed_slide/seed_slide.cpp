@@ -32,10 +32,9 @@ MplsArtIndustrySeed hw;
 PitShift<> pitShiftL;
 PitShift<> pitShiftR;
 
-// chaotic LFO, Torpor from the Nonlinearcircuits Triple Sloth, slowed down as far as Inertia by the LFO rate
 Analog::TorporSlothCircuit sloth;
 
-// Inertia's speed relative to Torpor, its time dilation in SlothCircuit.hpp; Apathy's is 0.2739, ~28% of the knob travel
+// inertia's speed relative to torpor, apathy is 0.2739f, ~28% of the knob travel
 constexpr float INERTIA_SPEED = 0.0096971184f;
 
 // at full depth, LFO spans +/- 1 semitone
@@ -55,7 +54,7 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
 
   hw.ProcessAllControls();
 
-  // LFO rate, 0.0 is Torpor, 1.0 is Inertia, exponentially
+  // LFO rate, torpor 0.0f inertia 1.0f exponentially
   float lfoRate = hw.pot1.Value();
   float lfoSpeed = powf(INERTIA_SPEED, lfoRate);
 
@@ -63,16 +62,12 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   sloth.update(hw.AudioCallbackRate() / lfoSpeed);
   float lfo = clampf(-1.0f, 1.0f, static_cast<float>(sloth.xVoltage()) / LFO_VOLTS);
 
-  // led2 shows LFO
+  // led2 shows LFO value
   hw.led2.Set(0.5f + 0.5f * lfo);
 
-  // depth scales the LFO, 0.0 is no LFO
-  float depth = hw.pot2.Value();
-
   // shift in semitones
+  float depth = hw.pot2.Value();
   float semitones = depth * lfo * LFO_SEMITONES;
-
-  // shift is a playback rate, 1.0 is unchanged
   float shift = powf(2.0f, semitones / 12.0f);
   pitShiftL.SetShift(shift);
   pitShiftR.SetShift(shift);
@@ -99,10 +94,9 @@ int main(void) {
   // initialize hardware
   hw.Init();
 
-  // PitShift's window defaults to 2400 samples, 50 ms at 48 kHz
   hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_48KHZ);
 
-  // pot1, LFO rate, Torpor to Inertia
+  // pot1, LFO rate
   hw.pot1.SetRange(0.0f, 1.0f, Parameter::LINEAR);
 
   // pot2, LFO depth
@@ -110,9 +104,6 @@ int main(void) {
 
   // pot3, wet/dry mix
   hw.pot3.SetRange(0.0f, 1.0f, Parameter::LINEAR);
-
-  // led1, unused, off (LED is wired inverse)
-  hw.led1.Set(true);
 
   pitShiftL.Init();
   pitShiftR.Init();
