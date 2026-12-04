@@ -37,8 +37,8 @@ AnalogControl shiftCv;
 AnalogControl depthCv;
 AnalogControl mixCv;
 
-PitShift pitShiftL;
-PitShift pitShiftR;
+PitShift<> pitShiftL;
+PitShift<> pitShiftR;
 
 bool snapToggle = false;
 
@@ -116,7 +116,7 @@ int main(void) {
   // initialize hardware
   hw.Init();
 
-  // PitShift's window is a fixed 1000 samples, ~21 ms at 48 kHz
+  // PitShift's window defaults to 2400 samples, 50 ms at 48 kHz
   hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_48KHZ);
 
   // b7, momentary button B7, toggle snap to nearest semitone

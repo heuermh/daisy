@@ -24,27 +24,48 @@
 #include <cmath>
 #include <cstddef>
 
+// smallest power of two greater than or equal to n
+constexpr size_t NextPowerOfTwo(size_t n, size_t p = 1) {
+  return p >= n ? p : NextPowerOfTwo(n, p * 2);
+}
+
 // port of the STK PitShift class by Perry R. Cook and Gary P. Scavone, 1995-2002, from ChucK core
+// WINDOW_SIZE is the crossfade window in samples, STK uses 1000, the default 2400 is 50 ms at 48 kHz
+template <size_t WINDOW_SIZE = 2400>
 class PitShift {
 public:
-  void Init();
+  void Init() {
+    for (size_t i = 0; i < BUFFER_SIZE; i++) {
+      buffer[i] = 0.0f;
+    }
+    writeIndex = 0;
+    SetShift(1.0f);
+  }
 
   // shift is a playback rate, 0.5 is down an octave, 1.0 is unchanged, 2.0 is up an octave
-  void SetShift(float shift);
+  void SetShift(float shift) {
+    if (shift == 1.0f) {
+      rate = 0.0f;
+      delay = CENTER_DELAY;
+    }
+    else {
+      rate = 1.0f - shift;
+    }
+  }
 
   // inline, called once per sample
   inline float Process(float in) {
     // sweep the first tap, the second tap trails it by half the window
     delay += rate;
-    while (delay > 1012.0f) {
-      delay -= 1000.0f;
+    while (delay > MAX_DELAY) {
+      delay -= WINDOW;
     }
-    while (delay < 12.0f) {
-      delay += 1000.0f;
+    while (delay < MIN_DELAY) {
+      delay += WINDOW;
     }
-    float delay1 = delay + 500.0f;
-    if (delay1 > 1012.0f) {
-      delay1 -= 1000.0f;
+    float delay1 = delay + HALF_WINDOW;
+    if (delay1 > MAX_DELAY) {
+      delay1 -= WINDOW;
     }
 
     // write before reading
@@ -54,12 +75,14 @@ public:
     writeIndex = (writeIndex + 1) & BUFFER_MASK;
 
     // crossfade, each tap is silent at the window edges
-    float env1 = fabsf(delay - 512.0f) * 0.002f;
+    float env1 = fabsf(delay - CENTER_DELAY) * ENVELOPE_SCALE;
     float env0 = 1.0f - env1;
     return env0 * tap0 + env1 * tap1;
   }
 
 private:
+  static_assert(WINDOW_SIZE >= 2, "WINDOW_SIZE must be at least 2 samples");
+
   // linear interpolation between the samples `samples` and `samples + 1` behind the last write, as in STK DelayL
   inline float Read(float samples) const {
     size_t i = static_cast<size_t>(samples);
@@ -69,8 +92,16 @@ private:
     return a + (b - a) * frac;
   }
 
-  // nearest power of two, holds the 1013 sample maximum interpolated read
-  static constexpr size_t BUFFER_SIZE = 1024;
+  // taps sweep between 12 and 12 + WINDOW_SIZE samples, 12 to 1012 in STK
+  static constexpr float WINDOW = static_cast<float>(WINDOW_SIZE);
+  static constexpr float HALF_WINDOW = WINDOW * 0.5f;
+  static constexpr float MIN_DELAY = 12.0f;
+  static constexpr float MAX_DELAY = MIN_DELAY + WINDOW;
+  static constexpr float CENTER_DELAY = MIN_DELAY + HALF_WINDOW;
+  static constexpr float ENVELOPE_SCALE = 1.0f / HALF_WINDOW;
+
+  // holds the maximum interpolated read, MAX_DELAY + 1 samples behind the last write
+  static constexpr size_t BUFFER_SIZE = NextPowerOfTwo(12 + WINDOW_SIZE + 2);
   static constexpr size_t BUFFER_MASK = BUFFER_SIZE - 1;
 
   float buffer[BUFFER_SIZE];
