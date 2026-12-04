@@ -8,7 +8,7 @@ APP_TYPE = BOOT_SRAM
 LIBDAISY_DIR ?= ../libDaisy
 
 # Sources
-CPP_SOURCES = patch_init_pitshift.cpp pitshift.cpp
+CPP_SOURCES = patch_init_pitshift.cpp
 
 # Core location, and generic Makefile.
 SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
