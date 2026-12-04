@@ -32,22 +32,35 @@ MplsArtIndustrySeed hw;
 PitShift<> pitShiftL;
 PitShift<> pitShiftR;
 
-// chaotic LFO, Apathy from the Nonlinearcircuits Triple Sloth, ~3.6x slower than Torpor
-Analog::ApathySlothCircuit sloth;
+// chaotic LFOs from the Nonlinearcircuits Triple Sloth, Apathy is ~3.6x and Inertia ~100x slower than Torpor
+Analog::ApathySlothCircuit apathy;
+Analog::InertiaSlothCircuit inertia;
 
-// at full depth, pot spans +/- 1 semitone, LFO spans +/- 2 semitones
-constexpr float POT_SEMITONES = 1.0f;
-constexpr float LFO_SEMITONES = 2.0f;
+// sw1 selects the LFO rate
+enum class LfoRate {
+  APATHY,
+  INERTIA
+};
+
+// shift knob snaps to these intervals in semitones, no shift, major 3rd, 5th, major 6th, and octave, down and up
+constexpr float INTERVALS[] = { -12.0f, -9.0f, -7.0f, -4.0f, 0.0f, 4.0f, 7.0f, 9.0f, 12.0f };
+constexpr int INTERVALS_SIZE = sizeof(INTERVALS) / sizeof(INTERVALS[0]);
+
+// the knob must move this fraction of an interval's travel past its edge to change interval, so it doesn't jitter
+constexpr float INTERVAL_HYSTERESIS = 0.1f;
+
+// at full depth, LFO spans +/- 1 semitone
+constexpr float LFO_SEMITONES = 1.0f;
 constexpr float HALF_PI = 1.5707963f;
 
 // sloth X output swings about -2.4 to +2.4 V, -2.5 to +2.5 V scaled to -1.0 to 1.0
 constexpr float LFO_VOLTS = 2.5f;
 
-// pot detent around no shift, +/- 0.1 of the -1.0 to 1.0 pot range is 10% of the knob travel
-constexpr float DETENT = 0.1f;
+// index into INTERVALS, starts at no shift
+int intervalIndex = INTERVALS_SIZE / 2;
 
+int selectInterval(int current, float x);
 float clampf(float min, float max, float x);
-float detent(float x);
 
 CpuLoadMeter cpuLoad;
 
@@ -57,22 +70,26 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
 
   hw.ProcessAllControls();
 
-  bool lfoOn = hw.sw1.On();
+  LfoRate lfoRate = hw.sw1.On() ? LfoRate::INERTIA : LfoRate::APATHY;
 
-  // led1 shows LFO on (LED is wired inverse)
-  hw.led1.Set(!lfoOn);
+  // led1 shows Apathy (LED is wired inverse)
+  hw.led1.Set(lfoRate != LfoRate::APATHY);
 
-  // sloth runs once per audio block, whether or not the LFO is on
-  sloth.update(hw.AudioCallbackRate());
-  float lfo = clampf(-1.0f, 1.0f, static_cast<float>(sloth.xVoltage()) / LFO_VOLTS);
+  // both sloths run once per audio block, so switching between them does not restart either
+  apathy.update(hw.AudioCallbackRate());
+  inertia.update(hw.AudioCallbackRate());
+  double lfoVolts = lfoRate == LfoRate::INERTIA ? inertia.xVoltage() : apathy.xVoltage();
+  float lfo = clampf(-1.0f, 1.0f, static_cast<float>(lfoVolts) / LFO_VOLTS);
 
-  // led2 shows LFO position while on
-  hw.led2.Set(lfoOn ? 0.5f + 0.5f * lfo : 0.0f);
+  // led2 shows LFO
+  hw.led2.Set(0.5f + 0.5f * lfo);
 
-  // depth scales the shift range, 0.0 is no shift
+  // depth scales the LFO, 0.0 is no LFO
   float depth = hw.pot2.Value();
-  // shift in semitones, pot and LFO together are at most +/- 3 semitones
-  float semitones = depth * (detent(hw.pot1.Value()) * POT_SEMITONES + (lfoOn ? lfo * LFO_SEMITONES : 0.0f));
+
+  // shift in semitones, the knob interval plus the LFO
+  intervalIndex = selectInterval(intervalIndex, hw.pot1.Value());
+  float semitones = INTERVALS[intervalIndex] + depth * lfo * LFO_SEMITONES;
 
   // shift is a playback rate, 1.0 is unchanged
   float shift = powf(2.0f, semitones / 12.0f);
@@ -104,16 +121,16 @@ int main(void) {
   // PitShift's window defaults to 2400 samples, 50 ms at 48 kHz
   hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_48KHZ);
 
-  // pot1, shift, -1.0 to 1.0 with no shift at center, see detent
-  hw.pot1.SetRange(-1.0f, 1.0f, Parameter::LINEAR);
+  // pot1, shift, snaps to INTERVALS, with no shift at center
+  hw.pot1.SetRange(0.0f, 1.0f, Parameter::LINEAR);
 
-  // pot2, depth
+  // pot2, LFO depth
   hw.pot2.SetRange(0.0f, 1.0f, Parameter::LINEAR);
 
   // pot3, wet/dry mix
   hw.pot3.SetRange(0.0f, 1.0f, Parameter::LINEAR);
 
-  // sw1, toggle switch, chaotic LFO on/off, shown on led1
+  // sw1, toggle switch, LFO rate Apathy/Inertia, shown on led1/led2
 
   pitShiftL.Init();
   pitShiftR.Init();
@@ -127,18 +144,24 @@ int main(void) {
   while (1) {
     // report audio callback CPU load once per second
     System::Delay(1000);
+    hw.PrintLine("lfoRate:");
+    LfoRate lfoRate = hw.sw1.On() ? LfoRate::INERTIA : LfoRate::APATHY;
+    hw.PrintLine(lfoRate == LfoRate::INERTIA ? "  inertia" : "  apathy");
     hw.PrintLine("CPU load avg: " FLT_FMT3 " max: " FLT_FMT3,
                  FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
                  FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
   }
 }
 
-// map the center of the pot range (+/- DETENT) to 0.0f and rescale the rest to still reach -1.0f and 1.0f
-float detent(float x) {
-  if (fabsf(x) < DETENT) {
-    return 0.0f;
+// the knob travel is divided equally between INTERVALS, keep the current interval until the knob is past its edge by
+// INTERVAL_HYSTERESIS of an interval's travel
+int selectInterval(int current, float x) {
+  float position = x * INTERVALS_SIZE;
+  if (position < current - INTERVAL_HYSTERESIS || position > current + 1.0f + INTERVAL_HYSTERESIS) {
+    int next = static_cast<int>(position);
+    return next < INTERVALS_SIZE ? next : INTERVALS_SIZE - 1;
   }
-  return (x - copysignf(DETENT, x)) / (1.0f - DETENT);
+  return current;
 }
 
 float clampf(float min, float max, float x) {
