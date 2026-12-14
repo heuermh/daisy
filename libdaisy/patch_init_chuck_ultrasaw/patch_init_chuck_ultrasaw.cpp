@@ -61,6 +61,9 @@ constexpr float MAX_NOTE = 127.0f;
 constexpr float MIN_LFO_RATE_HZ = 0.1f;
 constexpr float MAX_LFO_RATE_HZ = 10.0f;
 
+// -3 dB with hard clip on, ultrasaw peaks at ~1.41 at full amount
+constexpr float HARD_CLIP_GAIN = 0.707f;
+
 float clampf(float min, float max, float x);
 float hardClip(float x);
 float softClip(float x);
@@ -107,11 +110,13 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   // run ChucK for the next `size` frames, the input buffer stays silent
   chuck->run(inputBuffer, outputBuffer, size);
 
-  // deinterleave and clip output buffers
-  float outLeft, outRight = 0.0f;
+  float gain = hard ? HARD_CLIP_GAIN : 1.0f;
+
+  // deinterleave, scale and clip output buffers
   for (size_t i = 0; i < size; i++) {
-    outLeft = outputBuffer[2 * i] * 0.707f;
-    outRight = outputBuffer[2 * i + 1] * 0.707f;
+    float outLeft = gain * outputBuffer[2 * i];
+    float outRight = gain * outputBuffer[2 * i + 1];
+
     out[0][i] = hard ? hardClip(outLeft) : softClip(outLeft);
     out[1][i] = hard ? hardClip(outRight) : softClip(outRight);
   }
@@ -130,6 +135,8 @@ int main(void) {
 
   // SawOsc is not band limited, the higher sample rate reduces aliasing
   hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_96KHZ);
+
+  // ChucK runs more efficiently on larger blocks, ~2.7 ms at 96 kHz
   hw.SetAudioBlockSize(256);
 
   // ChucK allocates several MB, more than internal SRAM
