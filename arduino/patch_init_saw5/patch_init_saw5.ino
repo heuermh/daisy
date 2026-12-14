@@ -186,7 +186,7 @@ float sideMix(float m) {
   return -0.73764 * m * m + 1.2841f * m + 0.044372f;
 }
 
-// y = 0.8*x^7 + 0.02*x^3 + 0.18x + 0.003
+// y = 0.9*x^9 + 0.02*x^3 + 0.18x + 0.003
 //
 // approximated from
 //
