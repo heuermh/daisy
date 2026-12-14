@@ -39,8 +39,7 @@ AnalogControl freqCv;
 AnalogControl detuneCv;
 AnalogControl mixCv;
 
-// second order high pass filter, 0 for none, 1 for first order
-Supersaw<2> supersaw;
+Supersaw supersaw;
 
 // tune spans 5 octaves up from C1, MIDI note 24, fine tune spans +/- 1 semitone, CV is 1V/oct
 constexpr float BASE_NOTE = 24.0f;
@@ -51,6 +50,9 @@ constexpr float CV_SEMITONES = 60.0f;
 // MIDI note range, ~8 Hz to ~12.5 kHz
 constexpr float MIN_NOTE = 0.0f;
 constexpr float MAX_NOTE = 127.0f;
+
+// -6 dB, the high pass filter spikes the supersaw to ~4.8 at full mix and detune, scaled to ~2.4, within soft clip
+constexpr float OUTPUT_GAIN = 0.5f;
 
 float clampf(float min, float max, float x);
 float hardClip(float x);
@@ -99,9 +101,9 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   // mix, 0.0 is mostly center saw, 1.0 is mostly side saws
   supersaw.SetMix(clampf(0.0f, 1.0f, mixPot.Value() + mixCv.Value()));
 
-  // mono, clip output buffers
+  // mono, scale and clip output buffers
   for (size_t i = 0; i < size; i++) {
-    float sample = supersaw.Process();
+    float sample = OUTPUT_GAIN * supersaw.Process();
 
     out[0][i] = hard ? hardClip(sample) : softClip(sample);
     out[1][i] = out[0][i];

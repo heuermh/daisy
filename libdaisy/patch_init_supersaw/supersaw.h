@@ -45,15 +45,11 @@ constexpr double DETUNE[12] = {
   17019.9518580080, -3425.0836591318, 404.2703938388, -24.1878824391, 0.6717417634, 0.0030115596
 };
 
-// Szabo 3.3 Shape, the sum goes through a high pass filter that tracks the fundamental
-// HIGH_PASS_ORDER is 0 for no filter, 1 for a one pole filter, or 2 for a state variable filter with no resonance
-template <size_t HIGH_PASS_ORDER = 2>
+// Szabo 3.3 Shape, the sum goes through a second order high pass filter that tracks the fundamental
 class Supersaw {
 public:
   // seed the phase randomizer, any value, e.g. from the hardware random number generator
   void Init(float sampleRate, uint32_t seed) {
-    this->sampleRate = sampleRate;
-
     // xorshift state must not be zero
     state = seed != 0 ? seed : 1;
     // discard the first outputs, which are similar for similar seeds
@@ -66,9 +62,6 @@ public:
       saws[i].SetWaveform(daisysp::Oscillator::WAVE_POLYBLEP_SAW);
     }
     RandomizePhase();
-
-    onePole.Init();
-    onePole.SetFilterMode(daisysp::OnePole::FILTER_MODE_HIGH_PASS);
 
     // resonance 0.0 is damping 2.0, Q 0.5, critically damped with no peak at the cutoff
     svf.Init(sampleRate);
@@ -84,12 +77,7 @@ public:
     UpdateFreqs();
 
     // high pass cutoff at the fundamental, the center saw
-    if (HIGH_PASS_ORDER == 1) {
-      onePole.SetFrequency(f / sampleRate);
-    }
-    else if (HIGH_PASS_ORDER == 2) {
-      svf.SetFreq(f);
-    }
+    svf.SetFreq(f);
   }
 
   // detune, 0.0 to 1.0, mapped to the offset scale by the detune curve
@@ -120,14 +108,8 @@ public:
       out += saws[i].Process();
     }
 
-    if (HIGH_PASS_ORDER == 1) {
-      return onePole.Process(out);
-    }
-    else if (HIGH_PASS_ORDER == 2) {
-      svf.Process(out);
-      return svf.High();
-    }
-    return out;
+    svf.Process(out);
+    return svf.High();
   }
 
 private:
@@ -192,14 +174,10 @@ private:
     return static_cast<float>(y);
   }
 
-  static_assert(HIGH_PASS_ORDER <= 2, "HIGH_PASS_ORDER must be 0, 1, or 2");
-
   daisysp::Oscillator saws[SAWS];
-  daisysp::OnePole onePole;
   daisysp::Svf svf;
 
   uint32_t state;
-  float sampleRate;
   float freq;
   float detune;
 };
