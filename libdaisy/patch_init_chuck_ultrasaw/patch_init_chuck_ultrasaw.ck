@@ -82,10 +82,12 @@ global float lfoRate;
 
 Ultrasaw ultrasaw => dac;
 
+48::samp => now;
+
 while (true) {
   freq => ultrasaw.freq;
   amount => ultrasaw.amount;
   lfoRate => ultrasaw.lfoRate;
 
-  48::samp => now;
+  96::samp => now;
 }

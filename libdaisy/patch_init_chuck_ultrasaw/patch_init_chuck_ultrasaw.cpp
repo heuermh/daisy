@@ -108,9 +108,12 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   chuck->run(inputBuffer, outputBuffer, size);
 
   // deinterleave and clip output buffers
+  float outLeft, outRight = 0.0f;
   for (size_t i = 0; i < size; i++) {
-    out[0][i] = hard ? hardClip(outputBuffer[2 * i]) : softClip(outputBuffer[2 * i]);
-    out[1][i] = hard ? hardClip(outputBuffer[2 * i + 1]) : softClip(outputBuffer[2 * i + 1]);
+    outLeft = outputBuffer[2 * i] * 0.707f;
+    outRight = outputBuffer[2 * i + 1] * 0.707f;
+    out[0][i] = hard ? hardClip(outLeft) : softClip(outLeft);
+    out[1][i] = hard ? hardClip(outRight) : softClip(outRight);
   }
 
   cpuLoad.OnBlockEnd();
@@ -127,6 +130,7 @@ int main(void) {
 
   // SawOsc is not band limited, the higher sample rate reduces aliasing
   hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_96KHZ);
+  hw.SetAudioBlockSize(256);
 
   // ChucK allocates several MB, more than internal SRAM
   EnableSdramHeap();
