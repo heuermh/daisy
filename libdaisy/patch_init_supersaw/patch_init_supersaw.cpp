@@ -39,7 +39,8 @@ AnalogControl freqCv;
 AnalogControl detuneCv;
 AnalogControl mixCv;
 
-Supersaw supersaw;
+// second order high pass filter, 0 for none, 1 for first order
+Supersaw<2> supersaw;
 
 // tune spans 5 octaves up from C1, MIDI note 24, fine tune spans +/- 1 semitone, CV is 1V/oct
 constexpr float BASE_NOTE = 24.0f;
@@ -80,7 +81,7 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   bool trigger = gate1.Trig();
   bool gate = gate1.State();
 
-  // b7 or a gate 1 trigger randomizes the phase of the side saws
+  // b7 or a gate 1 trigger randomizes the phase of all saws
   if (rising || trigger) {
     supersaw.RandomizePhase();
   }
