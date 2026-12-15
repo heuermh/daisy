@@ -45,10 +45,8 @@ constexpr double DETUNE[12] = {
   17019.9518580080, -3425.0836591318, 404.2703938388, -24.1878824391, 0.6717417634, 0.0030115596
 };
 
-// Szabo 3.3 Shape, the sum goes through a second order high pass filter that tracks the fundamental
 class Supersaw {
 public:
-  // seed the phase randomizer, any value, e.g. from the hardware random number generator
   void Init(float sampleRate, uint32_t seed) {
     // xorshift state must not be zero
     state = seed != 0 ? seed : 1;
@@ -76,11 +74,11 @@ public:
     freq = f;
     UpdateFreqs();
 
-    // high pass cutoff at the fundamental, the center saw
+    // high pass cutoff at fundamental
     svf.SetFreq(f);
   }
 
-  // detune, 0.0 to 1.0, mapped to the offset scale by the detune curve
+  // detune, 0.0 to 1.0, then mapped by detune curve
   void SetDetune(float d) {
     detune = DetuneCurve(d);
     UpdateFreqs();
@@ -94,14 +92,13 @@ public:
     }
   }
 
-  // Szabo 3.4 Phase, randomize the phase of all saws, as on each note trigger
+  // Szabo 3.4 Phase, randomize the phase on e.g. triggers
   void RandomizePhase() {
     for (size_t i = 0; i < SAWS; i++) {
       saws[i].Reset(RandomFloat());
     }
   }
 
-  // inline, called once per sample
   inline float Process() {
     float out = 0.0f;
     for (size_t i = 0; i < SAWS; i++) {

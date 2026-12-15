@@ -83,12 +83,12 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   bool trigger = gate1.Trig();
   bool gate = gate1.State();
 
-  // b7 or a gate 1 trigger randomizes the phase of all saws
+  // b7 rising or gate 1 trigger randomizes the phase of all saws
   if (rising || trigger) {
     supersaw.RandomizePhase();
   }
 
-  // cv_out_2, C1 led on front panel
+  // cv_out_2, C1 led on front panel, show b7 pressed or gate 1 on
   hw.WriteCvOut(CV_OUT_2, (pressed || gate) ? 5.0f : 0.0f);
 
   // tune, fine tune, and CV combine to freq
@@ -101,7 +101,6 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   // mix, 0.0 is mostly center saw, 1.0 is mostly side saws
   supersaw.SetMix(clampf(0.0f, 1.0f, mixPot.Value() + mixCv.Value()));
 
-  // mono, scale and clip output buffers
   for (size_t i = 0; i < size; i++) {
     float sample = OUTPUT_GAIN * supersaw.Process();
 
@@ -117,10 +116,9 @@ int main(void) {
   // initialize hardware
   hw.Init();
 
-  // polyBLEP reduces aliasing, the higher sample rate reduces it further
   hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_96KHZ);
 
-  // b7, momentary button B7, randomize phase
+  // b7, momentary button B7, randomize phase on trigger
   b7.Init(DaisyPatchSM::B7);
 
   // b8, toggle switch, hard clip/soft clip
@@ -146,7 +144,6 @@ int main(void) {
   detuneCv = hw.controls[5];
   mixCv = hw.controls[6];
 
-  // seed from the hardware random number generator, outside the audio callback
   supersaw.Init(hw.AudioSampleRate(), Random::GetValue());
 
   DaisyPatchSM::StartLog(false);
