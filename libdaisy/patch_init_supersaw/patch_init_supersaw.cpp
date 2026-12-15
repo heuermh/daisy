@@ -51,7 +51,7 @@ constexpr float CV_SEMITONES = 60.0f;
 constexpr float MIN_NOTE = 0.0f;
 constexpr float MAX_NOTE = 127.0f;
 
-// -6 dB, the high pass filter spikes the supersaw to ~4.8 at full mix and detune, scaled to ~2.4, within soft clip
+// -6 dB gain reduction, high pass filter spikes to ~4.8 at full mix and detune, scaled to ~2.4
 constexpr float OUTPUT_GAIN = 0.5f;
 
 float clampf(float min, float max, float x);
