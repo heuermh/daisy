@@ -47,21 +47,21 @@ constexpr float SAMPLE_RATE_HZ = 96000.0f;
 
 // pot1, delay time, linear
 constexpr float MIN_DELAY_MS = 20.0f;
-constexpr float MAX_DELAY_MS = 1200.0f;
+constexpr float MAX_DELAY_MS = 1000.0f;
 
-// pot2, feedback
-constexpr float MAX_FEEDBACK = 0.99f;
+// pot2, bright delay time minus dark delay time
+constexpr float MAX_SPREAD_MS = 80.0f;
 
-// pot3, bright delay time minus dark delay time
-constexpr float MAX_SPREAD_MS = 20.0f;
+// pot3, feedback
+constexpr float MAX_FEEDBACK = 1.05f;
 
 // dark delay time LFO, sine, depth relative to delay time
-constexpr float DARK_LFO_RATE_HZ = 0.5f;
+constexpr float DARK_LFO_RATE_HZ = 0.05f;
 constexpr float DARK_LFO_DEPTH = 0.005f;
 
 // spread LFO, smooth random, depth relative to spread
-constexpr float SPREAD_LFO_RATE_HZ = 0.01f;
-constexpr float SPREAD_LFO_DEPTH = 0.25f;
+constexpr float SPREAD_LFO_RATE_HZ = 0.1f;
+constexpr float SPREAD_LFO_DEPTH = 0.005f;
 
 // feedback filters
 constexpr float DARK_LPF_HZ = 4000.0f;
@@ -110,16 +110,16 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
   hw.ProcessAllControls();
 
   float targetDelaySamples = msToSamples(hw.pot1.Value());
-  float feedback = hw.pot2.Value();
-  float targetSpreadSamples = msToSamples(hw.pot3.Value());
+  float targetSpreadSamples = msToSamples(hw.pot2.Value());
+  float feedback = hw.pot3.Value();
 
   bool modulate = hw.sw1.On();
   float targetModulation = modulate ? 1.0f : 0.0f;
 
-  // led1 shows modulation on
+  // led1 modulation on
   hw.led1.Set(modulate);
 
-  float lfo = 0.0f;
+  float spread = 0.0f;
 
   // process audio buffers
   for (size_t i = 0; i < size; i++) {
@@ -127,21 +127,17 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     fonepole(spreadSamples, targetSpreadSamples, delaySmoothingCoeff);
     fonepole(modulation, targetModulation, modulationFadeCoeff);
 
-    // LFOs keep running while modulation is off
-    lfo = darkLfo.Process();
+    // LFOs keep running even while modulation is off
+    float lfo = darkLfo.Process();
     float spread = spreadLfo.Process();
 
     float darkDelay = delaySamples * (1.0f + modulation * DARK_LFO_DEPTH * lfo);
     float brightDelay = darkDelay + spreadSamples * (1.0f + modulation * SPREAD_LFO_DEPTH * spread);
 
-    // dark output is low pass filtered, bright output is high pass filtered, before both the mix and the
-    // feedback, so the first repeat is filtered and each later repeat again
     float darkOut = darkLpf.Process(darkDelayLine.ReadHermite(darkDelay));
     float brightOut = brightHpf.Process(brightDelayLine.ReadHermite(brightDelay));
 
-    // mono input from the left channel
     float input = in[0][i];
-
     darkDelayLine.Write(input + feedback * darkOut);
     brightDelayLine.Write(input + feedback * brightOut);
 
@@ -151,8 +147,8 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     out[1][i] = out[0][i];
   }
 
-  // led2 shows the dark delay LFO position, fading out with modulation
-  hw.led2.Set(modulation * (0.5f + 0.5f * lfo));
+  // led2 spread LFO
+  hw.led2.Set(modulation * (0.5f + 0.5f * spread));
 
   cpuLoad.OnBlockEnd();
 }
@@ -167,11 +163,11 @@ int main(void) {
   // pot1, delay time in ms, linear
   hw.pot1.SetRange(MIN_DELAY_MS, MAX_DELAY_MS, Parameter::LINEAR);
 
-  // pot2, feedback
-  hw.pot2.SetRange(0.0f, MAX_FEEDBACK, Parameter::LINEAR);
+  // pot2, spread in ms
+  hw.pot2.SetRange(0.0f, MAX_SPREAD_MS, Parameter::LINEAR);
 
-  // pot3, spread in ms
-  hw.pot3.SetRange(0.0f, MAX_SPREAD_MS, Parameter::LINEAR);
+  // pot3, feedback
+  hw.pot3.SetRange(0.0f, MAX_FEEDBACK, Parameter::LINEAR);
 
   darkDelayLine.Init();
   brightDelayLine.Init();
