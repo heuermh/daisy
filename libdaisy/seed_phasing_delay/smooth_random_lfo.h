@@ -23,17 +23,6 @@
 
 #include <stdint.h>
 
-/*
-
-  Smooth random LFO, glides from one random value in [-1.0, 1.0] to the next once per cycle, along a smoothstep
-  curve, as DaisySP SmoothRandomGenerator. Unlike SmoothRandomGenerator, it starts at a random value already
-  gliding to the next, and draws from its own xorshift generator, so a seed from the hardware random number
-  generator gives a different path on each power up.
-
-  The phase is a 32 bit fixed point accumulator, since at very slow rates and high sample rates the increment is
-  too small for a float phase near 1.0.
-
- */
 class SmoothRandomLfo {
 public:
   void Init(float sampleRate, uint32_t seed) {

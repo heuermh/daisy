@@ -28,62 +28,43 @@ using namespace daisy;
 using namespace daisysp;
 using namespace mplsartindustry;
 
-/*
-
-  Phasing delay, two parallel delay lines with slightly different delay times.
-
-  The dark ("analog") delay line has a low pass filter on its output,
-  the bright ("digital") delay line a high pass filter. The bright delay time is the dark delay
-  time plus the spread. With modulation on, a sine LFO wobbles the dark delay time and a smooth
-  random LFO wanders the spread.
-
-  Inspired by LiCK PhasingDelay.ck, https://github.com/heuermh/lick
-
- */
+//
+// Phasing delay, two parallel delay lines with slightly different delay times
+// inspired by LiCK https://github.com/heuermh/lick/lick/effect/PhasingDelay.ck
+//
 
 MplsArtIndustrySeed hw;
 
 constexpr float SAMPLE_RATE_HZ = 96000.0f;
 
-// pot1, delay time, linear
 constexpr float MIN_DELAY_MS = 20.0f;
 constexpr float MAX_DELAY_MS = 1000.0f;
 
-// pot2, bright delay time minus dark delay time
 constexpr float MAX_SPREAD_MS = 80.0f;
-
-// pot3, feedback
 constexpr float MAX_FEEDBACK = 1.05f;
 
-// dark delay time LFO, sine, depth relative to delay time
 constexpr float DARK_LFO_RATE_HZ = 0.05f;
 constexpr float DARK_LFO_DEPTH = 0.005f;
 
-// spread LFO, smooth random, depth relative to spread
 constexpr float SPREAD_LFO_RATE_HZ = 0.1f;
 constexpr float SPREAD_LFO_DEPTH = 0.005f;
 
-// feedback filters
 constexpr float DARK_LPF_HZ = 4000.0f;
 constexpr float BRIGHT_HPF_HZ = 500.0f;
 
-// output mix
 constexpr float DRY_GAIN = 1.0f;
 constexpr float DARK_GAIN = 0.5f;
 constexpr float BRIGHT_GAIN = 0.5f;
 
-// smoothing, pot changes glide the delay times like tape, modulation fades in and out on SW1
 constexpr float DELAY_SMOOTHING_MS = 100.0f;
 constexpr float MODULATION_FADE_MS = 250.0f;
 
-// delay line sizes, with room for modulation and the Hermite interpolation taps
 constexpr size_t INTERPOLATION_SAMPLES = 4;
 constexpr size_t DARK_DELAY_SAMPLES =
   static_cast<size_t>(MAX_DELAY_MS * (1.0f + DARK_LFO_DEPTH) * SAMPLE_RATE_HZ / 1000.0f) + INTERPOLATION_SAMPLES;
 constexpr size_t BRIGHT_DELAY_SAMPLES =
   DARK_DELAY_SAMPLES + static_cast<size_t>(MAX_SPREAD_MS * (1.0f + SPREAD_LFO_DEPTH) * SAMPLE_RATE_HZ / 1000.0f);
 
-// ~460 KB each, in SDRAM
 DelayLine<float, DARK_DELAY_SAMPLES> DSY_SDRAM_BSS darkDelayLine;
 DelayLine<float, BRIGHT_DELAY_SAMPLES> DSY_SDRAM_BSS brightDelayLine;
 
