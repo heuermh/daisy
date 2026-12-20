@@ -22,6 +22,7 @@
 #include "mplsartindustry_seed.h"
 #include "daisysp.h"
 #include "util/CpuLoadMeter.h"
+#include "smooth_random_lfo.h"
 
 using namespace daisy;
 using namespace daisysp;
@@ -31,7 +32,7 @@ using namespace mplsartindustry;
 
   Phasing delay, two parallel delay lines with slightly different delay times.
 
-  The dark ("analog") delay line has a low pass filter and soft saturation in its feedback loop,
+  The dark ("analog") delay line has a low pass filter on its output,
   the bright ("digital") delay line a high pass filter. The bright delay time is the dark delay
   time plus the spread. With modulation on, a sine LFO wobbles the dark delay time and a smooth
   random LFO wanders the spread.
@@ -42,9 +43,9 @@ using namespace mplsartindustry;
 
 MplsArtIndustrySeed hw;
 
-constexpr float SAMPLE_RATE_HZ = 48000.0f;
+constexpr float SAMPLE_RATE_HZ = 96000.0f;
 
-// pot1, delay time, exponential
+// pot1, delay time, linear
 constexpr float MIN_DELAY_MS = 20.0f;
 constexpr float MAX_DELAY_MS = 1200.0f;
 
@@ -59,11 +60,11 @@ constexpr float DARK_LFO_RATE_HZ = 0.5f;
 constexpr float DARK_LFO_DEPTH = 0.005f;
 
 // spread LFO, smooth random, depth relative to spread
-constexpr float SPREAD_LFO_RATE_HZ = 0.1f;
+constexpr float SPREAD_LFO_RATE_HZ = 0.01f;
 constexpr float SPREAD_LFO_DEPTH = 0.25f;
 
 // feedback filters
-constexpr float DARK_LPF_HZ = 2500.0f;
+constexpr float DARK_LPF_HZ = 4000.0f;
 constexpr float BRIGHT_HPF_HZ = 500.0f;
 
 // output mix
@@ -82,14 +83,14 @@ constexpr size_t DARK_DELAY_SAMPLES =
 constexpr size_t BRIGHT_DELAY_SAMPLES =
   DARK_DELAY_SAMPLES + static_cast<size_t>(MAX_SPREAD_MS * (1.0f + SPREAD_LFO_DEPTH) * SAMPLE_RATE_HZ / 1000.0f);
 
-// ~230 KB each, in SDRAM
+// ~460 KB each, in SDRAM
 DelayLine<float, DARK_DELAY_SAMPLES> DSY_SDRAM_BSS darkDelayLine;
 DelayLine<float, BRIGHT_DELAY_SAMPLES> DSY_SDRAM_BSS brightDelayLine;
 
 OnePole darkLpf;
 OnePole brightHpf;
 Oscillator darkLfo;
-SmoothRandomGenerator spreadLfo;
+SmoothRandomLfo spreadLfo;
 
 float delaySamples;
 float spreadSamples;
@@ -133,15 +134,16 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     float darkDelay = delaySamples * (1.0f + modulation * DARK_LFO_DEPTH * lfo);
     float brightDelay = darkDelay + spreadSamples * (1.0f + modulation * SPREAD_LFO_DEPTH * spread);
 
-    float darkOut = darkDelayLine.ReadHermite(darkDelay);
-    float brightOut = brightDelayLine.ReadHermite(brightDelay);
+    // dark output is low pass filtered, bright output is high pass filtered, before both the mix and the
+    // feedback, so the first repeat is filtered and each later repeat again
+    float darkOut = darkLpf.Process(darkDelayLine.ReadHermite(darkDelay));
+    float brightOut = brightHpf.Process(brightDelayLine.ReadHermite(brightDelay));
 
     // mono input from the left channel
     float input = in[0][i];
 
-    // dark feedback is low pass filtered and soft saturated, bright feedback is high pass filtered
-    darkDelayLine.Write(input + feedback * MplsArtIndustrySeed::SoftClip(darkLpf.Process(darkOut)));
-    brightDelayLine.Write(input + feedback * brightHpf.Process(brightOut));
+    darkDelayLine.Write(input + feedback * darkOut);
+    brightDelayLine.Write(input + feedback * brightOut);
 
     float mix = DRY_GAIN * input + DARK_GAIN * darkOut + BRIGHT_GAIN * brightOut;
 
@@ -160,10 +162,10 @@ int main(void) {
   // initialize hardware, including SDRAM
   hw.Init();
 
-  hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_48KHZ);
+  hw.SetAudioSampleRate(SaiHandle::Config::SampleRate::SAI_96KHZ);
 
-  // pot1, delay time in ms, exponential
-  hw.pot1.SetRange(MIN_DELAY_MS, MAX_DELAY_MS, Parameter::LOGARITHMIC);
+  // pot1, delay time in ms, linear
+  hw.pot1.SetRange(MIN_DELAY_MS, MAX_DELAY_MS, Parameter::LINEAR);
 
   // pot2, feedback
   hw.pot2.SetRange(0.0f, MAX_FEEDBACK, Parameter::LINEAR);
@@ -187,7 +189,7 @@ int main(void) {
   darkLfo.SetFreq(DARK_LFO_RATE_HZ);
   darkLfo.SetAmp(1.0f);
 
-  spreadLfo.Init(SAMPLE_RATE_HZ);
+  spreadLfo.Init(SAMPLE_RATE_HZ, Random::GetValue());
   spreadLfo.SetFreq(SPREAD_LFO_RATE_HZ);
 
   delaySmoothingCoeff = smoothingCoeff(DELAY_SMOOTHING_MS);
