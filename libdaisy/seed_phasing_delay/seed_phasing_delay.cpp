@@ -110,7 +110,7 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
 
     // LFOs keep running even while modulation is off
     float lfo = darkLfo.Process();
-    float spread = spreadLfo.Process();
+    spread = spreadLfo.Process();
 
     float darkDelay = delaySamples * (1.0f + modulation * DARK_LFO_DEPTH * lfo);
     float brightDelay = darkDelay + spreadSamples * (1.0f + modulation * SPREAD_LFO_DEPTH * spread);
@@ -175,7 +175,7 @@ int main(void) {
   // start at the pot positions rather than gliding from zero
   hw.ProcessAllControls();
   delaySamples = msToSamples(hw.pot1.Value());
-  spreadSamples = msToSamples(hw.pot3.Value());
+  spreadSamples = msToSamples(hw.pot2.Value());
   modulation = hw.sw1.On() ? 1.0f : 0.0f;
 
   hw.StartLog(false);
