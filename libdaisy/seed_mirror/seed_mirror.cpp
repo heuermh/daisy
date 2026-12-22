@@ -42,6 +42,8 @@ constexpr float MAX_DELAY_MS = 1000.0f;
 
 constexpr float MAX_SPREAD_MS = 80.0f;
 constexpr float MAX_FEEDBACK = 1.05f;
+constexpr float MAX_REVERSE_FEEDBACK = 0.4f;
+constexpr float MAX_FORWARD_FEEDBACK = 0.4f;
 
 constexpr float REVERSE_LFO_RATE_HZ = 0.05f;
 constexpr float REVERSE_LFO_DEPTH = 0.005f;
@@ -52,7 +54,7 @@ constexpr float FORWARD_LFO_DEPTH = 0.005f;
 constexpr float DARK_LPF_HZ = 4000.0f;
 
 constexpr float DRY_GAIN = 1.0f;
-constexpr float REVERSE_GAIN = 0.5f;
+constexpr float REVERSE_GAIN = 0.0f;
 constexpr float FORWARD_GAIN = 0.5f;
 
 constexpr float DELAY_SMOOTHING_MS = 100.0f;
@@ -75,6 +77,7 @@ SmoothRandomLfo forwardLfo;
 float delaySamples;
 float spreadSamples;
 float modulation;
+float reverseOut;
 float forwardOut;
 float delaySmoothingCoeff;
 float modulationFadeCoeff;
@@ -92,7 +95,12 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
 
   float targetDelaySamples = msToSamples(hw.pot1.Value());
   float targetSpreadSamples = msToSamples(hw.pot2.Value());
-  float feedback = hw.pot3.Value();
+
+  // pot3 sets all three feedback loops together
+  float feedbackAmount = hw.pot3.Value();
+  float feedback = feedbackAmount * MAX_FEEDBACK;
+  float reverseFeedback = feedbackAmount * MAX_REVERSE_FEEDBACK;
+  float forwardFeedback = feedbackAmount * MAX_FORWARD_FEEDBACK;
 
   bool modulate = hw.sw1.On();
   float targetModulation = modulate ? 1.0f : 0.0f;
@@ -115,12 +123,14 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     float reverseLength = delaySamples * (1.0f + modulation * REVERSE_LFO_DEPTH * lfo);
     float forwardDelay = (delaySamples + spreadSamples) * (1.0f + modulation * FORWARD_LFO_DEPTH * spread);
 
-    // feedback from the end of the chain, the forward delay, into the start, the reverse delay
+    // three feedback loops: from the end of the chain, the forward delay, into the start, the reverse delay,
+    // and around each delay on its own
     float input = in[0][i];
-    float reverseOut = reverseLpf.Process(reverseDelay.Process(input + feedback * forwardOut, reverseLength));
+    float reverseIn = input + feedback * forwardOut + reverseFeedback * reverseOut;
+    reverseOut = reverseLpf.Process(reverseDelay.Process(reverseIn, reverseLength));
 
     forwardOut = forwardLpf.Process(forwardDelayLine.ReadHermite(forwardDelay));
-    forwardDelayLine.Write(reverseOut);
+    forwardDelayLine.Write(reverseOut + forwardFeedback * forwardOut);
 
     float mix = DRY_GAIN * input + REVERSE_GAIN * reverseOut + FORWARD_GAIN * forwardOut;
 
@@ -147,8 +157,8 @@ int main(void) {
   // pot2, spread in ms
   hw.pot2.SetRange(0.0f, MAX_SPREAD_MS, Parameter::LINEAR);
 
-  // pot3, feedback
-  hw.pot3.SetRange(0.0f, MAX_FEEDBACK, Parameter::LINEAR);
+  // pot3, feedback amount, scaled to each feedback loop's maximum
+  hw.pot3.SetRange(0.0f, 1.0f, Parameter::LINEAR);
 
   // SDRAM is not zeroed at startup, Init clears the delay lines
   reverseDelay.Init();
@@ -178,6 +188,7 @@ int main(void) {
   delaySamples = msToSamples(hw.pot1.Value());
   spreadSamples = msToSamples(hw.pot2.Value());
   modulation = hw.sw1.On() ? 1.0f : 0.0f;
+  reverseOut = 0.0f;
   forwardOut = 0.0f;
 
   hw.StartLog(false);
