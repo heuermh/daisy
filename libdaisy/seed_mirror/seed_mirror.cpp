@@ -38,11 +38,11 @@ MplsArtIndustrySeed hw;
 
 constexpr float SAMPLE_RATE_HZ = 96000.0f;
 
-constexpr float MIN_DELAY_MS = 220.0f;
-constexpr float MAX_DELAY_MS = 1220.0f;
+constexpr float MIN_DELAY_MS = 180.0f;
+constexpr float MAX_DELAY_MS = 1080.0f;
 
 constexpr float MAX_SPREAD_MS = 80.0f;
-constexpr float MAX_FEEDBACK = 1.05f;
+constexpr float MAX_FEEDBACK = 1.2f;
 
 constexpr float REVERSE_LFO_RATE_HZ = 0.05f;
 constexpr float REVERSE_LFO_DEPTH = 0.005f;
