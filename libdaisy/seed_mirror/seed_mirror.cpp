@@ -75,7 +75,7 @@ DelayLine<float, FORWARD_DELAY_SAMPLES> DSY_SDRAM_BSS forwardDelayLine;
 
 OnePole reverseLpf;
 OnePole forwardLpf;
-Compressor reverseCompressor;
+Compressor inputCompressor;
 Oscillator reverseLfo;
 SmoothRandomLfo forwardLfo;
 
@@ -124,10 +124,11 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
 
     // feedback from the end of the chain, the forward delay, into the start, the reverse delay
     float input = in[0][i];
-    float reverseOut = reverseLpf.Process(reverseDelay.Process(input + feedback * forwardOut, reverseLength));
 
-    // tame the reversed attacks, which land at full level at the end of each swell
-    reverseOut = reverseCompressor.Process(reverseOut);
+    // tame the attacks, which land at full level at the end of each reversed swell; outside the feedback loop,
+    // so each note is compressed once rather than on every pass, which would build up pumping in the repeats
+    float compressed = inputCompressor.Process(input);
+    float reverseOut = reverseLpf.Process(reverseDelay.Process(compressed + feedback * forwardOut, reverseLength));
 
     forwardOut = forwardLpf.Process(forwardDelayLine.ReadHermite(forwardDelay));
     forwardDelayLine.Write(reverseOut);
@@ -168,11 +169,11 @@ int main(void) {
   reverseLpf.SetFilterMode(OnePole::FILTER_MODE_LOW_PASS);
   reverseLpf.SetFrequency(DARK_LPF_HZ / SAMPLE_RATE_HZ);
 
-  reverseCompressor.Init(SAMPLE_RATE_HZ);
-  reverseCompressor.SetThreshold(COMPRESSOR_THRESHOLD_DB);
-  reverseCompressor.SetRatio(COMPRESSOR_RATIO);
-  reverseCompressor.SetAttack(COMPRESSOR_ATTACK_MS);
-  reverseCompressor.SetRelease(COMPRESSOR_RELEASE_MS);
+  inputCompressor.Init(SAMPLE_RATE_HZ);
+  inputCompressor.SetThreshold(COMPRESSOR_THRESHOLD_DB);
+  inputCompressor.SetRatio(COMPRESSOR_RATIO);
+  inputCompressor.SetAttack(COMPRESSOR_ATTACK_MS);
+  inputCompressor.SetRelease(COMPRESSOR_RELEASE_MS);
 
   forwardLpf.Init();
   forwardLpf.SetFilterMode(OnePole::FILTER_MODE_LOW_PASS);
