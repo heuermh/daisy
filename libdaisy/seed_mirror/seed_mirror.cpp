@@ -24,13 +24,14 @@
 #include "util/CpuLoadMeter.h"
 #include "smooth_random_lfo.h"
 #include "reverse_delay.h"
+#include "compressor.h"
 
 using namespace daisy;
 using namespace daisysp;
 using namespace mplsartindustry;
 
 //
-// Mirror delay, a reverse delay and a forward delay in parallel, both dark
+// Mirror delay, a reverse delay and a forward delay in series, both dark
 //
 
 MplsArtIndustrySeed hw;
@@ -51,8 +52,13 @@ constexpr float FORWARD_LFO_DEPTH = 0.005f;
 
 constexpr float DARK_LPF_HZ = 4000.0f;
 
+constexpr float COMPRESSOR_THRESHOLD_DB = -18.0f;
+constexpr float COMPRESSOR_RATIO = 4.0f;
+constexpr float COMPRESSOR_ATTACK_MS = 2.0f;
+constexpr float COMPRESSOR_RELEASE_MS = 100.0f;
+
 constexpr float DRY_GAIN = 1.0f;
-constexpr float REVERSE_GAIN = 0.5f;
+constexpr float REVERSE_GAIN = 0.0f;
 constexpr float FORWARD_GAIN = 0.5f;
 
 constexpr float DELAY_SMOOTHING_MS = 100.0f;
@@ -69,13 +75,14 @@ DelayLine<float, FORWARD_DELAY_SAMPLES> DSY_SDRAM_BSS forwardDelayLine;
 
 OnePole reverseLpf;
 OnePole forwardLpf;
+Compressor reverseCompressor;
 Oscillator reverseLfo;
 SmoothRandomLfo forwardLfo;
 
 float delaySamples;
 float spreadSamples;
 float modulation;
-float reverseOut;
+float forwardOut;
 float delaySmoothingCoeff;
 float modulationFadeCoeff;
 
@@ -115,12 +122,15 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     float reverseLength = delaySamples * (1.0f + modulation * REVERSE_LFO_DEPTH * lfo);
     float forwardDelay = (delaySamples + spreadSamples) * (1.0f + modulation * FORWARD_LFO_DEPTH * spread);
 
-    // two delays in parallel, each with feedback around itself
+    // feedback from the end of the chain, the forward delay, into the start, the reverse delay
     float input = in[0][i];
-    reverseOut = reverseLpf.Process(reverseDelay.Process(input + feedback * reverseOut, reverseLength));
+    float reverseOut = reverseLpf.Process(reverseDelay.Process(input + feedback * forwardOut, reverseLength));
 
-    float forwardOut = forwardLpf.Process(forwardDelayLine.ReadHermite(forwardDelay));
-    forwardDelayLine.Write(input + feedback * forwardOut);
+    // tame the reversed attacks, which land at full level at the end of each swell
+    reverseOut = reverseCompressor.Process(reverseOut);
+
+    forwardOut = forwardLpf.Process(forwardDelayLine.ReadHermite(forwardDelay));
+    forwardDelayLine.Write(reverseOut);
 
     float mix = DRY_GAIN * input + REVERSE_GAIN * reverseOut + FORWARD_GAIN * forwardOut;
 
@@ -158,6 +168,12 @@ int main(void) {
   reverseLpf.SetFilterMode(OnePole::FILTER_MODE_LOW_PASS);
   reverseLpf.SetFrequency(DARK_LPF_HZ / SAMPLE_RATE_HZ);
 
+  reverseCompressor.Init(SAMPLE_RATE_HZ);
+  reverseCompressor.SetThreshold(COMPRESSOR_THRESHOLD_DB);
+  reverseCompressor.SetRatio(COMPRESSOR_RATIO);
+  reverseCompressor.SetAttack(COMPRESSOR_ATTACK_MS);
+  reverseCompressor.SetRelease(COMPRESSOR_RELEASE_MS);
+
   forwardLpf.Init();
   forwardLpf.SetFilterMode(OnePole::FILTER_MODE_LOW_PASS);
   forwardLpf.SetFrequency(DARK_LPF_HZ / SAMPLE_RATE_HZ);
@@ -178,7 +194,7 @@ int main(void) {
   delaySamples = msToSamples(hw.pot1.Value());
   spreadSamples = msToSamples(hw.pot2.Value());
   modulation = hw.sw1.On() ? 1.0f : 0.0f;
-  reverseOut = 0.0f;
+  forwardOut = 0.0f;
 
   hw.StartLog(false);
   cpuLoad.Init(hw.AudioSampleRate(), hw.AudioBlockSize());
