@@ -23,11 +23,6 @@
 
 #include <cmath>
 
-// Feed forward compressor, per sample
-//
-// A peak envelope follower, with separate attack and release times, drives a gain computer with a hard knee. Above
-// the threshold, the level rises by only 1 dB for every `ratio` dB of input. There is no makeup gain, so below the
-// threshold the gain is 1, which keeps the compressor safe inside a feedback loop.
 class Compressor {
 public:
   void Init(float sampleRate) {
@@ -60,7 +55,7 @@ public:
     float level = fabsf(in);
     envelope += (level > envelope ? attackCoeff : releaseCoeff) * (level - envelope);
 
-    // only pay for the log and pow above the threshold
+    // only compute log and pow above the threshold
     if (envelope <= threshold) {
       return in;
     }

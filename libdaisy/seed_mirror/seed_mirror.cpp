@@ -31,7 +31,7 @@ using namespace daisysp;
 using namespace mplsartindustry;
 
 //
-// Mirror delay, a reverse delay and a forward delay in series, both dark
+// Mirror delay, a reverse delay and a forward delay in series
 //
 
 MplsArtIndustrySeed hw;
@@ -122,14 +122,13 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     float reverseLength = delaySamples * (1.0f + modulation * REVERSE_LFO_DEPTH * lfo);
     float forwardDelay = (delaySamples + spreadSamples) * (1.0f + modulation * FORWARD_LFO_DEPTH * spread);
 
-    // feedback from the end of the chain, the forward delay, into the start, the reverse delay
     float input = in[0][i];
 
-    // tame the attacks, which land at full level at the end of each reversed swell; outside the feedback loop,
-    // so each note is compressed once rather than on every pass, which would build up pumping in the repeats
+    // compress the input
     float compressed = inputCompressor.Process(input);
-    float reverseOut = reverseLpf.Process(reverseDelay.Process(compressed + feedback * forwardOut, reverseLength));
 
+    // low pass filter the feedback loop
+    float reverseOut = reverseLpf.Process(reverseDelay.Process(compressed + feedback * forwardOut, reverseLength));
     forwardOut = forwardLpf.Process(forwardDelayLine.ReadHermite(forwardDelay));
     forwardDelayLine.Write(reverseOut);
 
@@ -161,7 +160,6 @@ int main(void) {
   // pot3, feedback
   hw.pot3.SetRange(0.0f, MAX_FEEDBACK, Parameter::LINEAR);
 
-  // SDRAM is not zeroed at startup, Init clears the delay lines
   reverseDelay.Init();
   forwardDelayLine.Init();
 
