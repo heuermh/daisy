@@ -51,6 +51,7 @@ constexpr float FORWARD_LFO_RATE_HZ = 0.1f;
 constexpr float FORWARD_LFO_DEPTH = 0.005f;
 
 constexpr float DARK_LPF_HZ = 4000.0f;
+constexpr float RECOVERY_HPF_HZ = 120.0f;
 
 constexpr float COMPRESSOR_THRESHOLD_DB = -18.0f;
 constexpr float COMPRESSOR_RATIO = 4.0f;
@@ -59,7 +60,7 @@ constexpr float COMPRESSOR_RELEASE_MS = 200.0f;
 
 constexpr float DRY_GAIN = 1.0f;
 constexpr float REVERSE_GAIN = 0.0f;
-constexpr float FORWARD_GAIN = 0.6f;
+constexpr float FORWARD_GAIN = 0.8f;
 
 constexpr float DELAY_SMOOTHING_MS = 100.0f;
 constexpr float MODULATION_FADE_MS = 250.0f;
@@ -75,6 +76,7 @@ DelayLine<float, FORWARD_DELAY_SAMPLES> DSY_SDRAM_BSS forwardDelayLine;
 
 OnePole reverseLpf;
 OnePole forwardLpf;
+OnePole recoveryHpf;
 Compressor inputCompressor;
 Oscillator reverseLfo;
 SmoothRandomLfo forwardLfo;
@@ -127,8 +129,8 @@ void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     // compress the input
     float compressed = inputCompressor.Process(input);
 
-    // low pass filter the feedback loop
-    float reverseOut = reverseLpf.Process(reverseDelay.Process(compressed + feedback * forwardOut, reverseLength));
+    // low pass filter the feedback loop, recover with hpf to prevent low freq feedback
+    float reverseOut = recoveryHpf.Process(reverseLpf.Process(reverseDelay.Process(compressed + feedback * forwardOut, reverseLength)));
     forwardOut = forwardLpf.Process(forwardDelayLine.ReadHermite(forwardDelay));
     forwardDelayLine.Write(reverseOut);
 
@@ -176,6 +178,10 @@ int main(void) {
   forwardLpf.Init();
   forwardLpf.SetFilterMode(OnePole::FILTER_MODE_LOW_PASS);
   forwardLpf.SetFrequency(DARK_LPF_HZ / SAMPLE_RATE_HZ);
+
+  recoveryHpf.Init();
+  recoveryHpf.SetFilterMode(OnePole::FILTER_MODE_HIGH_PASS);
+  recoveryHpf.SetFrequency(RECOVERY_HPF_HZ / SAMPLE_RATE_HZ);
 
   reverseLfo.Init(SAMPLE_RATE_HZ);
   reverseLfo.SetWaveform(Oscillator::WAVE_SIN);
