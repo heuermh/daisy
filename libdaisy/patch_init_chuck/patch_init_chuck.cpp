@@ -119,10 +119,7 @@ int main(void) {
 
   // ChucK console output over USB serial
   DaisyPatchSM::StartLog(false);
-
-  // a 'D' byte over USB serial, from make auto-dfu, resets into the bootloader
   mplsartindustry::EnableDfuTrigger();
-
   ChucK::setStdoutCallback(chuckPrint);
   ChucK::setStderrCallback(chuckPrint);
 
@@ -152,10 +149,8 @@ int main(void) {
   cpuLoad.Init(hw.AudioSampleRate(), hw.AudioBlockSize());
   hw.StartAudio(audioCallback);
 
-  // runs, audio is interrupt driven, so main carries on after StartAudio
   uint32_t lastReportMs = System::GetNow();
   while (1) {
-    // check for a DFU trigger, from make auto-dfu
     mplsartindustry::ProcessDfuTrigger();
     System::Delay(DFU_POLL_MS);
 

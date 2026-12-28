@@ -150,8 +150,6 @@ int main(void) {
   pitShiftR.Init();
 
   DaisyPatchSM::StartLog(false);
-
-  // a 'D' byte over USB serial, from make auto-dfu, resets into the bootloader
   mplsartindustry::EnableDfuTrigger();
 
   cpuLoad.Init(hw.AudioSampleRate(), hw.AudioBlockSize());
@@ -161,7 +159,6 @@ int main(void) {
 
   uint32_t lastReportMs = System::GetNow();
   while (1) {
-    // check for a DFU trigger, from make auto-dfu
     mplsartindustry::ProcessDfuTrigger();
     System::Delay(DFU_POLL_MS);
 
