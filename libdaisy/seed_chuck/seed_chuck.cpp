@@ -128,12 +128,10 @@ int main(void) {
   // led2, note frequency
 
   // ChucK console output over USB serial
-  DaisySeed::StartLog(false);
+  hw.StartLog(false);
+  hw.EnableDfuTrigger();
   ChucK::setStdoutCallback(chuckPrint);
   ChucK::setStderrCallback(chuckPrint);
-
-  // a 'D' byte over USB serial, from make auto-dfu, resets into the bootloader
-  hw.EnableDfuTrigger();
 
   // initialize ChucK
   chuck = new ChucK();
@@ -167,7 +165,6 @@ int main(void) {
 
   uint32_t lastReportMs = System::GetNow();
   while (1) {
-    // check for a DFU trigger, from make auto-dfu
     hw.ProcessDfuTrigger();
     System::Delay(DFU_POLL_MS);
 

@@ -140,16 +140,13 @@ int main(void) {
   cutoffPtr = chuck->globals()->get_ptr_to_global_float("cutoff");
   feedbackPtr = chuck->globals()->get_ptr_to_global_float("feedback");
 
-  // USB serial, for the DFU trigger
   hw.StartLog(false);
-
-  // a 'D' byte over USB serial, from make auto-dfu, resets into the bootloader
   hw.EnableDfuTrigger();
 
+  hw.PrintLine("Starting audio callback...");
   hw.StartAudio(audioCallback);
 
   while (1) {
-    // check for a DFU trigger, from make auto-dfu
     hw.ProcessDfuTrigger();
     System::Delay(DFU_POLL_MS);
   }
