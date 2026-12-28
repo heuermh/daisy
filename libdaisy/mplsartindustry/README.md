@@ -69,9 +69,10 @@ See [`../seed_chuck`](../seed_chuck) for an example.
 `make auto-dfu` flashes a sketch without pressing the BOOT and RESET buttons on the Seed. It sends a `D` byte to the
 running sketch over USB serial, which resets it into the Daisy bootloader with no timeout, then waits for the
 bootloader with `dfu-util -w` and flashes like `program-dfu`. It works with the Daisy bootloader app types,
-`BOOT_SRAM` and `BOOT_QSPI`.
+`BOOT_SRAM` and `BOOT_QSPI`, on the Daisy Seed and the Daisy Patch SM (Patch.Init()).
 
-In the sketch, listen for the trigger after starting USB serial, and check for it in the main loop:
+In the sketch, listen for the trigger after starting USB serial, and check for it in the main loop. With
+`MplsArtIndustrySeed`, use its methods:
 
 ```cpp
   hw.StartLog(false);
@@ -83,6 +84,24 @@ In the sketch, listen for the trigger after starting USB serial, and check for i
     ...
   }
 ```
+
+With any other board, like `DaisyPatchSM` for Patch.Init(), include the header only
+[`dfu_trigger.h`](dfu_trigger.h) and use its free functions:
+
+```cpp
+#include "dfu_trigger.h"
+  ...
+  DaisyPatchSM::StartLog(false);
+  mplsartindustry::EnableDfuTrigger();
+  ...
+  while (1) {
+    mplsartindustry::ProcessDfuTrigger();
+    System::Delay(100);
+    ...
+  }
+```
+
+The sketch Makefile needs the include path, `C_INCLUDES += -I$(MPLSARTINDUSTRY_DIR)`, but no extra sources.
 
 In the sketch Makefile, include [`auto_dfu.mk`](auto_dfu.mk) after the libDaisy core Makefile:
 

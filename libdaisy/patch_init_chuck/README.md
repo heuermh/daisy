@@ -122,6 +122,18 @@ Submitting leave request...
 Transitioning to dfuMANIFEST state
 ```
 
+Once a patch_init sketch is running, flash later builds, of it or any other patch_init sketch, without pressing
+the buttons:
+
+```bash
+make auto-dfu                               # if the Patch.Init() is the only /dev/cu.usbmodem* port
+make auto-dfu PORT=/dev/cu.usbmodemXXXX     # otherwise
+```
+
+`auto-dfu` sends a `D` byte over USB serial, which resets the running sketch into the Daisy bootloader, then waits
+for the bootloader and flashes like `program-dfu`. It doesn't build first, so run `make` before it. See
+[`../mplsartindustry`](../mplsartindustry/README.md#auto-dfu).
+
 
 ### USB serial
 
@@ -168,4 +180,5 @@ Remember that with `StartLog(false)`, anything printed before you connect is los
 
 * B7 broadcasts the ChucK global event `trigger`, which plays a random note
 * B8 switches the output between hard and soft clip; the C1 LED shows hard clip
-* USB serial prints ChucK console output, SDRAM heap used after compiling, and audio callback CPU load once per second
+* USB serial prints ChucK console output, SDRAM heap used after compiling, and audio callback CPU load once per second,
+  and a `D` byte received resets into the bootloader, for `make auto-dfu`

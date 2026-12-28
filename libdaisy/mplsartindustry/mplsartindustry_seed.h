@@ -22,6 +22,7 @@
 #pragma once
 
 #include "daisy_seed.h"
+#include "dfu_trigger.h"
 
 /*
 

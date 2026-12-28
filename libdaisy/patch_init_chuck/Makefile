@@ -7,6 +7,7 @@ APP_TYPE = BOOT_QSPI
 # Library Locations
 LIBDAISY_DIR ?= ../libDaisy
 CHUCK_DIR ?= ../chuck
+MPLSARTINDUSTRY_DIR ?= ../mplsartindustry
 
 # Sources
 CHUCK_CPP_SOURCES = $(filter-out $(CHUCK_DIR)/sdram_heap.cpp,$(wildcard $(CHUCK_DIR)/*.cpp))
@@ -23,9 +24,15 @@ CPP_STANDARD = -std=gnu++17
 # Note: uncomment to allow printf formatting in ChucK <<< >>> log messages
 #LDFLAGS += -u _printf_float
 
+# DFU trigger, for make auto-dfu
+C_INCLUDES += -I$(MPLSARTINDUSTRY_DIR)
+
 # Core location, and generic Makefile.
 SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
 include $(SYSTEM_FILES_DIR)/Makefile
+
+# make auto-dfu, flash without pressing the BOOT and RESET buttons
+include $(MPLSARTINDUSTRY_DIR)/auto_dfu.mk
 
 # silence warnings from upstream ChucK sources
 CHUCK_OBJECTS = $(addprefix $(BUILD_DIR)/,$(notdir $(CHUCK_CPP_SOURCES:.cpp=.o) $(CHUCK_C_SOURCES:.c=.o)))

@@ -211,30 +211,13 @@ void MplsArtIndustrySeed::ProcessAllControls() {
   pot3.Process();
 }
 
-namespace {
-
-// set from the USB receive callback, in interrupt context, and acted on in the main loop
-volatile bool dfuRequested = false;
-
-void onUsbReceive(uint8_t * buffer, uint32_t * length) {
-  for (uint32_t i = 0; i < *length; i++) {
-    if (buffer[i] == 'D') {
-      dfuRequested = true;
-    }
-  }
-}
-
-} // namespace
-
+// qualified, so they call the free functions in dfu_trigger.h rather than these members
 void MplsArtIndustrySeed::EnableDfuTrigger() {
-  usb_handle.SetReceiveCallback(onUsbReceive, UsbHandle::FS_INTERNAL);
+  mplsartindustry::EnableDfuTrigger();
 }
 
 void MplsArtIndustrySeed::ProcessDfuTrigger() {
-  if (dfuRequested) {
-    // stays in the bootloader until flashed, rather than its 2 s grace period
-    System::ResetToBootloader(System::BootloaderMode::DAISY_INFINITE_TIMEOUT);
-  }
+  mplsartindustry::ProcessDfuTrigger();
 }
 
 void MplsArtIndustrySeed::UpdateControlRates() {

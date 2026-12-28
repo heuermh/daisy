@@ -21,6 +21,7 @@
 */
 #include "daisy_patch_sm.h"
 #include "util/CpuLoadMeter.h"
+#include "dfu_trigger.h"
 #include "chuck.h"
 #include "chuck_globals.h"
 #include "sdram_heap.h"
@@ -38,6 +39,9 @@ SAMPLE * outputBuffer = NULL;
 
 float hardClip(float x);
 float softClip(float x);
+
+constexpr uint32_t DFU_POLL_MS = 100;
+constexpr uint32_t CPU_REPORT_MS = 1000;
 
 CpuLoadMeter cpuLoad;
 
@@ -115,6 +119,10 @@ int main(void) {
 
   // ChucK console output over USB serial
   DaisyPatchSM::StartLog(false);
+
+  // a 'D' byte over USB serial, from make auto-dfu, resets into the bootloader
+  mplsartindustry::EnableDfuTrigger();
+
   ChucK::setStdoutCallback(chuckPrint);
   ChucK::setStderrCallback(chuckPrint);
 
@@ -144,13 +152,20 @@ int main(void) {
   cpuLoad.Init(hw.AudioSampleRate(), hw.AudioBlockSize());
   hw.StartAudio(audioCallback);
 
-  // todo: does this even run, since after StartAudio?
+  // runs, audio is interrupt driven, so main carries on after StartAudio
+  uint32_t lastReportMs = System::GetNow();
   while (1) {
+    // check for a DFU trigger, from make auto-dfu
+    mplsartindustry::ProcessDfuTrigger();
+    System::Delay(DFU_POLL_MS);
+
     // report audio callback CPU load once per second
-    System::Delay(1000);
-    DaisyPatchSM::PrintLine("CPU load avg: " FLT_FMT3 " max: " FLT_FMT3,
-                            FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
-                            FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
+    if (System::GetNow() - lastReportMs >= CPU_REPORT_MS) {
+      lastReportMs += CPU_REPORT_MS;
+      DaisyPatchSM::PrintLine("CPU load avg: " FLT_FMT3 " max: " FLT_FMT3,
+                              FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
+                              FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
+    }
   }
 }
 
