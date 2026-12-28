@@ -42,7 +42,7 @@ constexpr float MIN_DELAY_MS = 180.0f;
 constexpr float MAX_DELAY_MS = 1080.0f;
 
 constexpr float MAX_SPREAD_MS = 80.0f;
-constexpr float MAX_FEEDBACK = 1.2f;
+constexpr float MAX_FEEDBACK = 1.5f;
 
 constexpr float REVERSE_LFO_RATE_HZ = 0.05f;
 constexpr float REVERSE_LFO_DEPTH = 0.005f;
@@ -51,7 +51,7 @@ constexpr float FORWARD_LFO_RATE_HZ = 0.1f;
 constexpr float FORWARD_LFO_DEPTH = 0.005f;
 
 constexpr float DARK_LPF_HZ = 4000.0f;
-constexpr float RECOVERY_HPF_HZ = 120.0f;
+constexpr float RECOVERY_HPF_HZ = 80.0f;
 
 constexpr float COMPRESSOR_THRESHOLD_DB = -18.0f;
 constexpr float COMPRESSOR_RATIO = 4.0f;
