@@ -65,6 +65,9 @@ constexpr float FORWARD_GAIN = 0.8f;
 constexpr float DELAY_SMOOTHING_MS = 100.0f;
 constexpr float MODULATION_FADE_MS = 250.0f;
 
+constexpr uint32_t DFU_POLL_MS = 10;
+constexpr uint32_t CPU_REPORT_MS = 1000;
+
 constexpr size_t INTERPOLATION_SAMPLES = 4;
 constexpr size_t REVERSE_LENGTH_SAMPLES =
   static_cast<size_t>(MAX_DELAY_MS * (1.0f + REVERSE_LFO_DEPTH) * SAMPLE_RATE_HZ / 1000.0f) + 1;
@@ -202,17 +205,27 @@ int main(void) {
   forwardOut = 0.0f;
 
   hw.StartLog(false);
+
+  // a 'D' byte over USB serial, from make auto-dfu, resets into the bootloader
+  hw.EnableDfuTrigger();
   cpuLoad.Init(hw.AudioSampleRate(), hw.AudioBlockSize());
 
   hw.PrintLine("Starting audio callback...");
   hw.StartAudio(audioCallback);
 
+  uint32_t lastReportMs = System::GetNow();
   while (1) {
+    // check for a DFU trigger often, so auto-dfu doesn't wait
+    hw.ProcessDfuTrigger();
+    System::Delay(DFU_POLL_MS);
+
     // report audio callback CPU load once per second
-    System::Delay(1000);
-    hw.PrintLine("CPU load avg: " FLT_FMT3 " max: " FLT_FMT3,
-                 FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
-                 FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
+    if (System::GetNow() - lastReportMs >= CPU_REPORT_MS) {
+      lastReportMs += CPU_REPORT_MS;
+      hw.PrintLine("CPU load avg: " FLT_FMT3 " max: " FLT_FMT3,
+                   FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
+                   FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
+    }
   }
 }
 

@@ -62,3 +62,45 @@ C_INCLUDES += -I$(MPLSARTINDUSTRY_DIR)
 ```
 
 See [`../seed_chuck`](../seed_chuck) for an example.
+
+
+## auto-dfu
+
+`make auto-dfu` flashes a sketch without pressing the BOOT and RESET buttons on the Seed. It sends a `D` byte to the
+running sketch over USB serial, which resets it into the Daisy bootloader with no timeout, then waits for the
+bootloader with `dfu-util -w` and flashes like `program-dfu`. It works with the Daisy bootloader app types,
+`BOOT_SRAM` and `BOOT_QSPI`.
+
+In the sketch, listen for the trigger after starting USB serial, and check for it often in the main loop:
+
+```cpp
+  hw.StartLog(false);
+  hw.EnableDfuTrigger();
+  ...
+  while (1) {
+    hw.ProcessDfuTrigger();
+    System::Delay(10);
+    ...
+  }
+```
+
+In the sketch Makefile, include [`auto_dfu.mk`](auto_dfu.mk) after the libDaisy core Makefile:
+
+```make
+include $(SYSTEM_FILES_DIR)/Makefile
+include $(MPLSARTINDUSTRY_DIR)/auto_dfu.mk
+```
+
+Then:
+
+```bash
+make auto-dfu                               # the only /dev/cu.usbmodem* port, if there is exactly one
+make auto-dfu PORT=/dev/cu.usbmodemXXXX     # a specific port
+```
+
+* With no port, more than one port, or a running sketch without the trigger, `auto-dfu` waits for the bootloader,
+  so holding BOOT and pressing RESET still works.
+* On macOS use `/dev/cu.usbmodem*` (callout), not `/dev/tty.usbmodem*`, which blocks on open waiting for carrier
+  detect.
+* Any `D` typed into a serial monitor also resets into the bootloader, which then waits to be flashed.
+* `auto-dfu` doesn't build first, run `make` before it.

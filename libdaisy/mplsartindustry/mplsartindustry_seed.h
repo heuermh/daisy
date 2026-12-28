@@ -160,6 +160,12 @@ public:
   /** Call at the start of the audio callback, debounces switches and processes pots. */
   void ProcessAllControls();
 
+  /** Listens on USB serial for a 'D' byte, sent by `make auto-dfu`; call after StartLog(). */
+  void EnableDfuTrigger();
+
+  /** Call from the main loop, resets into the Daisy bootloader (DFU) once a 'D' byte has been received. */
+  void ProcessDfuTrigger();
+
   /** Clip x to [-1.0, 1.0]. */
   static inline float HardClip(float x) {
     if (x < -1.0f) {
