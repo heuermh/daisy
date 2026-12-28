@@ -47,6 +47,17 @@ make program-boot
 make program-dfu
 ```
 
+Once a seed sketch is running, flash later builds, of it or any other seed sketch, without pressing the buttons:
+
+```bash
+make auto-dfu                               # if the Seed is the only /dev/cu.usbmodem* port
+make auto-dfu PORT=/dev/cu.usbmodemXXXX     # otherwise
+```
+
+`auto-dfu` sends a `D` byte over USB serial, which resets the running sketch into the Daisy bootloader, then waits
+for the bootloader and flashes like `program-dfu`. It doesn't build first, so run `make` before it. See
+[`../mplsartindustry`](../mplsartindustry/README.md#auto-dfu).
+
 
 ## Usage
 
@@ -54,4 +65,5 @@ make program-dfu
 * POT1 (A1/D16), POT2 (A2/D17), and POT3 (A3/D18) set the envelope attack, decay, and release, 1 to 2000 ms
 * SW1 (D10) switches the output between hard and soft clip; LED1 (D22) shows hard clip
 * LED2 (D23, DAC OUT 1) brightness shows the note frequency, dim for low notes and bright for high notes
-* USB serial prints ChucK console output, SDRAM heap used after compiling, and audio callback CPU load once per second
+* USB serial prints ChucK console output, SDRAM heap used after compiling, and audio callback CPU load once per second,
+  and a `D` byte received resets into the bootloader, for `make auto-dfu`

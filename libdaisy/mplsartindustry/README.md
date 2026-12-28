@@ -71,7 +71,7 @@ running sketch over USB serial, which resets it into the Daisy bootloader with n
 bootloader with `dfu-util -w` and flashes like `program-dfu`. It works with the Daisy bootloader app types,
 `BOOT_SRAM` and `BOOT_QSPI`.
 
-In the sketch, listen for the trigger after starting USB serial, and check for it often in the main loop:
+In the sketch, listen for the trigger after starting USB serial, and check for it in the main loop:
 
 ```cpp
   hw.StartLog(false);
@@ -79,7 +79,7 @@ In the sketch, listen for the trigger after starting USB serial, and check for i
   ...
   while (1) {
     hw.ProcessDfuTrigger();
-    System::Delay(10);
+    System::Delay(100);
     ...
   }
 ```

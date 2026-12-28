@@ -46,6 +46,9 @@ constexpr float LFO_VOLTS = 2.5f;
 
 float clampf(float min, float max, float x);
 
+constexpr uint32_t DFU_POLL_MS = 100;
+constexpr uint32_t CPU_REPORT_MS = 1000;
+
 CpuLoadMeter cpuLoad;
 
 void audioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, size_t size) {
@@ -109,17 +112,27 @@ int main(void) {
   pitShiftR.Init();
 
   hw.StartLog(false);
+
+  // a 'D' byte over USB serial, from make auto-dfu, resets into the bootloader
+  hw.EnableDfuTrigger();
   cpuLoad.Init(hw.AudioSampleRate(), hw.AudioBlockSize());
 
   hw.PrintLine("Starting audio callback...");
   hw.StartAudio(audioCallback);
 
+  uint32_t lastReportMs = System::GetNow();
   while (1) {
+    // check for a DFU trigger, from make auto-dfu
+    hw.ProcessDfuTrigger();
+    System::Delay(DFU_POLL_MS);
+
     // report audio callback CPU load once per second
-    System::Delay(1000);
-    hw.PrintLine("CPU load avg: " FLT_FMT3 " max: " FLT_FMT3,
-                 FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
-                 FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
+    if (System::GetNow() - lastReportMs >= CPU_REPORT_MS) {
+      lastReportMs += CPU_REPORT_MS;
+      hw.PrintLine("CPU load avg: " FLT_FMT3 " max: " FLT_FMT3,
+                   FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
+                   FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
+    }
   }
 }
 

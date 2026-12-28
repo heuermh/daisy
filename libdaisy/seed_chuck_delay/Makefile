@@ -37,6 +37,9 @@ CPP_STANDARD = -std=gnu++17
 SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
 include $(SYSTEM_FILES_DIR)/Makefile
 
+# make auto-dfu, flash without pressing the BOOT and RESET buttons
+include $(MPLSARTINDUSTRY_DIR)/auto_dfu.mk
+
 # silence warnings from upstream ChucK sources
 CHUCK_OBJECTS = $(addprefix $(BUILD_DIR)/,$(notdir $(CHUCK_CPP_SOURCES:.cpp=.o) $(CHUCK_C_SOURCES:.c=.o)))
 $(CHUCK_OBJECTS): CFLAGS += -w

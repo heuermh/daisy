@@ -37,6 +37,9 @@ t_CKFLOAT * freq = NULL;
 
 float ledBrightness(float freq);
 
+constexpr uint32_t DFU_POLL_MS = 100;
+constexpr uint32_t CPU_REPORT_MS = 1000;
+
 CpuLoadMeter cpuLoad;
 
 // chuck code
@@ -129,6 +132,9 @@ int main(void) {
   ChucK::setStdoutCallback(chuckPrint);
   ChucK::setStderrCallback(chuckPrint);
 
+  // a 'D' byte over USB serial, from make auto-dfu, resets into the bootloader
+  hw.EnableDfuTrigger();
+
   // initialize ChucK
   chuck = new ChucK();
 
@@ -159,12 +165,19 @@ int main(void) {
   cpuLoad.Init(hw.AudioSampleRate(), hw.AudioBlockSize());
   hw.StartAudio(audioCallback);
 
+  uint32_t lastReportMs = System::GetNow();
   while (1) {
+    // check for a DFU trigger, from make auto-dfu
+    hw.ProcessDfuTrigger();
+    System::Delay(DFU_POLL_MS);
+
     // report audio callback CPU load once per second
-    System::Delay(1000);
-    DaisySeed::PrintLine("CPU load avg: " FLT_FMT3 " max: " FLT_FMT3,
-                            FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
-                            FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
+    if (System::GetNow() - lastReportMs >= CPU_REPORT_MS) {
+      lastReportMs += CPU_REPORT_MS;
+      DaisySeed::PrintLine("CPU load avg: " FLT_FMT3 " max: " FLT_FMT3,
+                           FLT_VAR3(cpuLoad.GetAvgCpuLoad()),
+                           FLT_VAR3(cpuLoad.GetMaxCpuLoad()));
+    }
   }
 }
 

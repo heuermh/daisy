@@ -65,7 +65,7 @@ constexpr float FORWARD_GAIN = 0.8f;
 constexpr float DELAY_SMOOTHING_MS = 100.0f;
 constexpr float MODULATION_FADE_MS = 250.0f;
 
-constexpr uint32_t DFU_POLL_MS = 10;
+constexpr uint32_t DFU_POLL_MS = 100;
 constexpr uint32_t CPU_REPORT_MS = 1000;
 
 constexpr size_t INTERPOLATION_SAMPLES = 4;
@@ -215,7 +215,7 @@ int main(void) {
 
   uint32_t lastReportMs = System::GetNow();
   while (1) {
-    // check for a DFU trigger often, so auto-dfu doesn't wait
+    // check for a DFU trigger, from make auto-dfu
     hw.ProcessDfuTrigger();
     System::Delay(DFU_POLL_MS);
 

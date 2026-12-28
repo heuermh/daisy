@@ -31,6 +31,8 @@ using namespace mplsartindustry;
 
 MplsArtIndustrySeed hw;
 
+constexpr uint32_t DFU_POLL_MS = 100;
+
 ChucK * chuck = NULL;
 SAMPLE * inputBuffer = NULL;
 SAMPLE * outputBuffer = NULL;
@@ -138,5 +140,17 @@ int main(void) {
   cutoffPtr = chuck->globals()->get_ptr_to_global_float("cutoff");
   feedbackPtr = chuck->globals()->get_ptr_to_global_float("feedback");
 
+  // USB serial, for the DFU trigger
+  hw.StartLog(false);
+
+  // a 'D' byte over USB serial, from make auto-dfu, resets into the bootloader
+  hw.EnableDfuTrigger();
+
   hw.StartAudio(audioCallback);
+
+  while (1) {
+    // check for a DFU trigger, from make auto-dfu
+    hw.ProcessDfuTrigger();
+    System::Delay(DFU_POLL_MS);
+  }
 }

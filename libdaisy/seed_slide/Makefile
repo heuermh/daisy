@@ -21,3 +21,6 @@ C_INCLUDES += -I$(PITSHIFT_DIR)
 # Core location, and generic Makefile.
 SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
 include $(SYSTEM_FILES_DIR)/Makefile
+
+# make auto-dfu, flash without pressing the BOOT and RESET buttons
+include $(MPLSARTINDUSTRY_DIR)/auto_dfu.mk
